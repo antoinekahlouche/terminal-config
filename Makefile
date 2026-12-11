@@ -15,7 +15,7 @@ else
 $(error Unsupported platform: $(UNAME_S). Use macOS or Ubuntu Linux)
 endif
 
-.PHONY: deploy clean-nvim deploy-editorconfig deploy-ghosty deploy-atuin deploy-lazygit deploy-nvim deploy-zsh deploy-opencode test
+.PHONY: deploy clean-nvim deploy-editorconfig deploy-ghosty deploy-atuin deploy-lazygit deploy-nvim deploy-zsh deploy-opencode deploy-develop test
 
 clean-nvim:
 	@if [ "$(UNAME_S)" = Darwin ]; then \
@@ -60,11 +60,19 @@ deploy-opencode:
 	cp -f opencode/opencode.cli.json "$(XDG_CONFIG_HOME)/opencode/cli.json"
 	mkdir -p "$(XDG_CONFIG_HOME)/opencode/commands" "$(XDG_CONFIG_HOME)/opencode/skills"
 	rsync -a --delete ./commands/ "$(XDG_CONFIG_HOME)/opencode/commands/"
-	rsync -a --delete ./skills/ "$(XDG_CONFIG_HOME)/opencode/skills/"
+	rsync -a --delete --exclude='/develop/' ./skills/ "$(XDG_CONFIG_HOME)/opencode/skills/"
 	mkdir -p "$(XDG_CONFIG_HOME)/opencode/scripts"
 	cp -f scripts/opencode-worktree.sh "$(XDG_CONFIG_HOME)/opencode/scripts/opencode-worktree.sh"
 
-deploy: deploy-editorconfig deploy-atuin deploy-lazygit $(GHOSTTY_TARGET) deploy-nvim deploy-opencode deploy-zsh
+deploy-develop:
+	@set -e; for root in "$(HOME)/.agents/skills" "$(HOME)/.claude/skills" "$(HOME)/.gemini/config/skills" "$(HOME)/.grok/skills" "$(XDG_CONFIG_HOME)/opencode/skills"; do \
+		mkdir -p "$$root/develop"; \
+		rsync -a --delete ./skills/develop/ "$$root/develop/"; \
+	done
+	mkdir -p "$(HOME)/.local/bin"
+	ln -sfn "$(HOME)/.agents/skills/develop/scripts/flow.ts" "$(HOME)/.local/bin/develop-flow"
+
+deploy: deploy-editorconfig deploy-atuin deploy-lazygit $(GHOSTTY_TARGET) deploy-nvim deploy-opencode deploy-develop deploy-zsh
 	@echo "Configuration deployed for $(UNAME_S). Open a new shell to load .zshrc."
 
 test:
