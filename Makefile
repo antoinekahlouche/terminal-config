@@ -15,7 +15,7 @@ else
 $(error Unsupported platform: $(UNAME_S). Use macOS or Ubuntu Linux)
 endif
 
-.PHONY: deploy clean-nvim deploy-editorconfig deploy-ghosty deploy-atuin deploy-lazygit deploy-nvim deploy-zsh deploy-opencode deploy-develop test
+.PHONY: deploy clean-legacy clean-nvim deploy-editorconfig deploy-ghosty deploy-atuin deploy-lazygit deploy-nvim deploy-zsh deploy-opencode
 
 clean-nvim:
 	@if [ "$(UNAME_S)" = Darwin ]; then \
@@ -44,7 +44,7 @@ deploy-atuin:
 deploy-lazygit:
 	mkdir -p "$(LAZYGIT_CONFIG_DIR)" "$(HOME)/.local/bin"
 	cp -f lazygit/lazygit.config "$(LAZYGIT_CONFIG_DIR)/config.yml"
-	cp -f lazygit/opencode-commit-message.sh "$(HOME)/.local/bin/opencode-commit-message.sh"
+	cp -f lazygit/codex-commit-message.sh "$(HOME)/.local/bin/codex-commit-message.sh"
 
 deploy-nvim:
 	rm -rf "$(XDG_CONFIG_HOME)/nvim"
@@ -58,22 +58,36 @@ deploy-opencode:
 	mkdir -p "$(XDG_CONFIG_HOME)/opencode"
 	cp -f opencode/opencode.jsonc "$(XDG_CONFIG_HOME)/opencode/opencode.jsonc"
 	cp -f opencode/opencode.cli.json "$(XDG_CONFIG_HOME)/opencode/cli.json"
-	mkdir -p "$(XDG_CONFIG_HOME)/opencode/commands" "$(XDG_CONFIG_HOME)/opencode/skills"
-	rsync -a --delete ./commands/ "$(XDG_CONFIG_HOME)/opencode/commands/"
-	rsync -a --delete --exclude='/develop/' ./skills/ "$(XDG_CONFIG_HOME)/opencode/skills/"
-	mkdir -p "$(XDG_CONFIG_HOME)/opencode/scripts"
-	cp -f scripts/opencode-worktree.sh "$(XDG_CONFIG_HOME)/opencode/scripts/opencode-worktree.sh"
 
-deploy-develop:
-	@set -e; for root in "$(HOME)/.agents/skills" "$(HOME)/.claude/skills" "$(HOME)/.gemini/config/skills" "$(HOME)/.grok/skills" "$(XDG_CONFIG_HOME)/opencode/skills"; do \
-		mkdir -p "$$root/develop"; \
-		rsync -a --delete ./skills/develop/ "$$root/develop/"; \
-	done
-	mkdir -p "$(HOME)/.local/bin"
-	ln -sfn "$(HOME)/.agents/skills/develop/scripts/flow.ts" "$(HOME)/.local/bin/develop-flow"
+# Last revision that shipped the old skills, commands and helpers.
+clean-legacy:
+	@set -eu; \
+	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	if ! git archive 6094db4999b00fb3b8efad8b34475f349c8c9efc skills commands scripts/opencode-worktree.sh lazygit/opencode-commit-message.sh > "$$tmp/old.tar" 2>/dev/null; then \
+		echo "Skipping legacy cleanup (old revision unavailable)." >&2; exit 0; \
+	fi; \
+	tar -xf "$$tmp/old.tar" -C "$$tmp"; \
+	remove_legacy() { \
+		if [ -L "$$2" ]; then echo "Keeping symlink $$2"; \
+		elif [ -e "$$2" ]; then \
+			if { ( [ -f "$$tmp/$$1" ] && [ -f "$$2" ] ) || ( [ -d "$$tmp/$$1" ] && [ -d "$$2" ] ); } && \
+				[ -z "$$(find "$$2" -type l -print)" ] && diff -qr "$$tmp/$$1" "$$2" >/dev/null; then \
+				rm -rf "$$2"; echo "Removed $$2"; \
+			else echo "Keeping modified $$2"; fi; \
+		fi; \
+	}; \
+	oc="$(XDG_CONFIG_HOME)/opencode"; \
+	for root in "$(HOME)/.agents" "$(HOME)/.claude" "$(HOME)/.gemini/config" "$(HOME)/.grok" "$$oc"; do \
+		remove_legacy skills/develop "$$root/skills/develop"; \
+	done; \
+	for path in skills/unslop commands/save.md commands/wt-start.md commands/wt-stop.md scripts/opencode-worktree.sh; do \
+		remove_legacy "$$path" "$$oc/$$path"; \
+	done; \
+	remove_legacy lazygit/opencode-commit-message.sh "$(HOME)/.local/bin/opencode-commit-message.sh"; \
+	link="$(HOME)/.local/bin/develop-flow"; \
+	if [ "$$(readlink "$$link" || true)" = "$(HOME)/.agents/skills/develop/scripts/flow.ts" ]; then \
+		rm "$$link"; echo "Removed $$link"; \
+	fi
 
-deploy: deploy-editorconfig deploy-atuin deploy-lazygit $(GHOSTTY_TARGET) deploy-nvim deploy-opencode deploy-develop deploy-zsh
+deploy: clean-legacy deploy-editorconfig deploy-atuin deploy-lazygit $(GHOSTTY_TARGET) deploy-nvim deploy-opencode deploy-zsh
 	@echo "Configuration deployed for $(UNAME_S). Open a new shell to load .zshrc."
-
-test:
-	python3 -m unittest discover -s tests
