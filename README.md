@@ -16,11 +16,6 @@ Deployment copies configuration files. It does not install applications or chang
 Existing configuration files are overwritten. Neovim's configuration is replaced.
 Open a new shell after deployment.
 
-Run `make clean-legacy` for cleanup alone. Deployment also runs this target.
-It removes unchanged copies of the old develop and unslop skills, OpenCode commands,
-worktree and commit helpers, and the original develop-flow symlink. It preserves
-modified files and skips cleanup if Git history lacks the reference revision.
-
 OpenCode settings are stored in `opencode/opencode.jsonc`. Its terminal interface settings are stored in `opencode/opencode.cli.json` and deployed as `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/cli.json`.
 The interface settings preserve automatic permission acceptance (`session.permissions: "autoaccept"`).
 
