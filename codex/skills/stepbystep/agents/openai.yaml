@@ -1,0 +1,4 @@
+interface:
+  display_name: "Step by Step"
+  short_description: "Review and approve each local change before committing"
+  default_prompt: "Use $stepbystep on the list above and wait for my approval before each commit."
