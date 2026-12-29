@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := deploy
 
 UNAME_S := $(shell uname -s)
+CODEX_SKILLS_DIR := $(if $(strip $(CODEX_HOME)),$(CODEX_HOME),$(HOME)/.codex)/skills
 XDG_CONFIG_HOME ?= $(HOME)/.config
 ifeq ($(strip $(XDG_CONFIG_HOME)),)
 XDG_CONFIG_HOME := $(HOME)/.config
@@ -15,7 +16,7 @@ else
 $(error Unsupported platform: $(UNAME_S). Use macOS or Ubuntu Linux)
 endif
 
-.PHONY: deploy clean-nvim deploy-editorconfig deploy-ghosty deploy-atuin deploy-lazygit deploy-nvim deploy-zsh deploy-opencode
+.PHONY: deploy clean-nvim deploy-editorconfig deploy-ghosty deploy-atuin deploy-lazygit deploy-nvim deploy-zsh deploy-opencode deploy-codex-skills
 
 clean-nvim:
 	@if [ "$(UNAME_S)" = Darwin ]; then \
@@ -59,5 +60,9 @@ deploy-opencode:
 	cp -f opencode/opencode.jsonc "$(XDG_CONFIG_HOME)/opencode/opencode.jsonc"
 	cp -f opencode/opencode.cli.json "$(XDG_CONFIG_HOME)/opencode/cli.json"
 
-deploy: deploy-editorconfig deploy-atuin deploy-lazygit $(GHOSTTY_TARGET) deploy-nvim deploy-opencode deploy-zsh
+deploy-codex-skills:
+	mkdir -p "$(CODEX_SKILLS_DIR)"
+	cp -R codex/skills/. "$(CODEX_SKILLS_DIR)/"
+
+deploy: deploy-codex-skills deploy-editorconfig deploy-atuin deploy-lazygit $(GHOSTTY_TARGET) deploy-nvim deploy-opencode deploy-zsh
 	@echo "Configuration deployed for $(UNAME_S). Open a new shell to load .zshrc."
